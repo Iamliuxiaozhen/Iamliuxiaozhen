@@ -9,7 +9,7 @@
         aria-labelledby="descId"
       >
         <title id="titleId">Oliver Lin&#39;s GitHub Stats, Rank: A</title>
-        <desc id="descId">Total Stars Earned: 40, Total Commits  (last year) : 2241, Total PRs: 823, Total Issues: 133, Contributed to (last year): 89</desc>
+        <desc id="descId">Total Stars Earned: 40, Total Commits  (last year) : 2245, Total PRs: 823, Total Issues: 133, Contributed to (last year): 89</desc>
         <style>
           .header {
             font: 600 18px 'Segoe UI', Ubuntu, Sans-Serif;
@@ -73,7 +73,7 @@
         stroke-dashoffset: 251.32741228718345;
       }
       to {
-        stroke-dashoffset: 51.33977906924902;
+        stroke-dashoffset: 51.33885395545289;
       }
     }
   
