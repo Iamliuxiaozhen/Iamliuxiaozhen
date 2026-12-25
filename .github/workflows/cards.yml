@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - uses: actions/checkout@v6
@@ -41,6 +41,7 @@ jobs:
 
       - name: Generate streak card
         run: |
+          mkdir -p profile
           curl -fsSL "https://streak-stats.demolab.com?user=${{ github.repository_owner }}&theme=tokyonight&hide_border=true" -o profile/streak.svg
 
       - name: Generate activity graph
@@ -50,10 +51,41 @@ jobs:
         run: |
           node scripts/generate-activity-graph.mjs
 
-      - name: Commit cards
+      - name: Upload cards to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: liuxiaozhen-readme
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add profile/*.svg
-          git commit -m "Update README cards" || exit 0
-          git push
+          set -euo pipefail
+
+          missing=()
+          if [ -z "${R2_ACCOUNT_ID:-}" ]; then missing+=(R2_ACCOUNT_ID); fi
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ]; then missing+=(R2_ACCESS_KEY_ID); fi
+          if [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then missing+=(R2_SECRET_ACCESS_KEY); fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "Error: missing required GitHub Actions secrets: ${missing[*]}" >&2
+            exit 1
+          fi
+
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          shopt -s nullglob
+          files=(profile/*.svg)
+
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "Error: no SVG files found in profile/." >&2
+            exit 1
+          fi
+
+          for file in "${files[@]}"; do
+            echo "Uploading $file to s3://${R2_BUCKET}/${file}"
+            aws s3 cp "$file" "s3://${R2_BUCKET}/${file}" \
+              --endpoint-url "$endpoint" \
+              --content-type "image/svg+xml" \
+              --cache-control "public, max-age=3600" \
+              --no-progress
+          done
